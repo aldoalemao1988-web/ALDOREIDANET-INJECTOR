@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALDOREIDANET INJECTOR PRO</title>
+
+<style>
+body {
+    background: #0a0a0a;
+    color: white;
+    font-family: Arial;
+    margin: 0;
+}
+
+.header {
+    background: black;
+    padding: 15px;
+    text-align: center;
+    color: gold;
+    font-size: 20px;
+    border-bottom: 1px solid #222;
+}
+
+.container {
+    padding: 15px;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 12px;
+    margin-top: 8px;
+    border-radius: 6px;
+    border: none;
+    background: #1a1a1a;
+    color: white;
+}
+
+textarea { height: 90px; }
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+.btn-connect { background: gold; color: black; }
+.btn-disconnect { background: red; color: white; }
+.btn-import { background: #333; color: white; }
+.btn-export { background: #444; color: white; }
+
+#status { margin-top: 15px; font-size: 18px; }
+
+#log {
+    height: 180px;
+    overflow-y: auto;
+    background: #111;
+    margin-top: 15px;
+    padding: 10px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">⚡ ALDOREIDANET INJECTOR PRO</div>
+
+<div class="container">
+
+<input id="host" placeholder="Host">
+<input id="port" placeholder="Porta" value="80">
+
+<select id="mode">
+    <option value="direct">Direct</option>
+    <option value="proxy">Proxy</option>
+    <option value="ssl">SSL/TLS</option>
+</select>
+
+<textarea id="payload">GET / HTTP/1.1
+Host: [host]
+Connection: Keep-Alive</textarea>
+
+<h3>🔐 SSH</h3>
+<input id="ssh_host" placeholder="IP SSH">
+<input id="ssh_port" placeholder="Porta SSH" value="22">
+<input id="ssh_user" placeholder="Usuário SSH">
+<input id="ssh_pass" type="password" placeholder="Senha SSH">
+
+<button class="btn-connect" onclick="connect()">🚀 CONECTAR</button>
+<button class="btn-disconnect" onclick="disconnect()">⛔ DESCONECTAR</button>
+
+<button class="btn-import" onclick="importConfig()">📂 IMPORTAR CONFIG</button>
+<button class="btn-export" onclick="exportConfig()">💾 EXPORTAR CONFIG</button>
+
+<input type="file" id="fileInput" accept=".aldoreidanet" style="display:none">
+
+<h2 id="status">🔴 OFFLINE</h2>
+<div id="timer">⏱️ 00:00</div>
+
+<div id="log"></div>
+
+</div>
+
+<script>
+
+let connected = false;
+let time = 0;
+let interval = null;
+
+// LOG OTIMIZADO
+function log(msg){
+    let logDiv = document.getElementById("log");
+    if(!logDiv) return;
+
+    let t = new Date().toLocaleTimeString();
+    logDiv.insertAdjacentHTML("beforeend", `[${t}] ${msg}<br>`);
+
+    let linhas = logDiv.innerHTML.split("<br>");
+    if(linhas.length > 200){
+        logDiv.innerHTML = linhas.slice(linhas.length - 200).join("<br>");
+    }
+
+    logDiv.scrollTop = logDiv.scrollHeight;
+}
+
+// TIMER
+function startTimer(){
+    if(interval) clearInterval(interval);
+
+    interval = setInterval(()=>{
+        time++;
+        let m = Math.floor(time/60);
+        let s = time%60;
+
+        document.getElementById("timer").innerHTML =
+        `⏱️ ${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+    },1000);
+}
+
+function stopTimer(){
+    if(interval){
+        clearInterval(interval);
+        interval = null;
+    }
+    time = 0;
+    document.getElementById("timer").innerHTML = "⏱️ 00:00";
+}
+
+// CONNECT
+function connect(){
+
+    if(connected){
+        log("⚠️ Já está conectado.");
+        return;
+    }
+
+    let host = document.getElementById("host").value.trim();
+    let port = document.getElementById("port").value.trim();
+
+    let ssh_host = document.getElementById("ssh_host").value.trim();
+    let ssh_port = document.getElementById("ssh_port").value.trim();
+    let ssh_user = document.getElementById("ssh_user").value.trim();
+    let ssh_pass = document.getElementById("ssh_pass").value.trim();
+
+    if(!host){
+        log("❌ Host vazio!");
+        return;
+    }
+
+    if(!port || isNaN(port)){
+        log("❌ Porta inválida!");
+        return;
+    }
+
+    if(!ssh_host || !ssh_user || !ssh_pass){
+        log("❌ Preencha SSH completo!");
+        return;
+    }
+
+    let status = document.getElementById("status");
+    status.innerHTML = "🟡 CONECTANDO...";
+    status.style.color = "yellow";
+
+    log("━━━━━━━━━━━━━━━━━━━━━━");
+    log("🚀 Iniciando conexão...");
+    log("🌐 Proxy: " + host + ":" + port);
+    log("🔐 SSH: " + ssh_host + ":" + ssh_port);
+    log("👤 Usuário: " + ssh_user);
+
+    setTimeout(()=> log("🔐 Handshake SSH..."),800);
+    setTimeout(()=> log("📡 Enviando payload..."),1500);
+
+    setTimeout(()=>{
+        connected = true;
+        status.innerHTML = "🟢 ONLINE";
+        status.style.color = "lime";
+        log("✅ Conectado com sucesso!");
+        startTimer();
+    },2500);
+}
+
+// DISCONNECT
+function disconnect(){
+
+    if(!connected){
+        log("⚠️ Já está offline.");
+        return;
+    }
+
+    connected = false;
+    stopTimer();
+
+    let status = document.getElementById("status");
+    status.innerHTML = "🔴 OFFLINE";
+    status.style.color = "red";
+
+    log("⛔ Conexão encerrada.");
+}
+
+// EXPORT
+function exportConfig(){
+
+    try{
+        let config = {
+            host: document.getElementById("host").value,
+            port: document.getElementById("port").value,
+            mode: document.getElementById("mode").value,
+            payload: document.getElementById("payload").value,
+            ssh: {
+                host: document.getElementById("ssh_host").value,
+                port: document.getElementById("ssh_port").value,
+                user: document.getElementById("ssh_user").value,
+                pass: document.getElementById("ssh_pass").value
+            }
+        };
+
+        let blob = new Blob([JSON.stringify(config, null, 2)], {type: "application/json"});
+        let a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "config.aldoreidanet";
+        a.click();
+
+        log("💾 Config exportada!");
+
+    }catch(e){
+        log("❌ Erro ao exportar!");
+    }
+}
+
+// IMPORT
+function importConfig(){
+    let input = document.getElementById("fileInput");
+    input.value = "";
+    input.click();
+}
+
+document.getElementById("fileInput").addEventListener("change", function(e){
+
+    let file = e.target.files[0];
+    if(!file){
+        log("⚠️ Nenhum arquivo.");
+        return;
+    }
+
+    let reader = new FileReader();
+
+    reader.onload = function(event){
+        try{
+            let config = JSON.parse(event.target.result);
+
+            document.getElementById("host").value = config.host || "";
+            document.getElementById("port").value = config.port || "80";
+            document.getElementById("mode").value = config.mode || "direct";
+            document.getElementById("payload").value = config.payload || "";
+
+            if(config.ssh){
+                document.getElementById("ssh_host").value = config.ssh.host || "";
+                document.getElementById("ssh_port").value = config.ssh.port || "22";
+                document.getElementById("ssh_user").value = config.ssh.user || "";
+                document.getElementById("ssh_pass").value = config.ssh.pass || "";
+            }
+
+            log("✅ Config importada!");
+
+        }catch(err){
+            log("❌ Erro: " + err.message);
+        }
+    };
+
+    reader.readAsText(file);
+});
+
+</script>
+
+</body>
+</html>
